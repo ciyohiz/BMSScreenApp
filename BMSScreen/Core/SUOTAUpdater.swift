@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import CoreBluetooth
 
 /// 手机端 SUOTA 升级，流程与 tools/pc_suota.py、安卓 App 完全一致：
 ///
