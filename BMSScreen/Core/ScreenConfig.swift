@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import CoreBluetooth
 
-/// 屏幕设置：七个 1 字节开关（FE01~FE09）、页面/校时（FE0A / FE0B）
+/// 屏幕设置：七个 1 字节开关（FE01~FE09）、校时（FE0B）
 /// 和两个只读诊断（FE06 / FE07）。写入立即生效并保存到屏幕 flash。
 final class ScreenConfig: ObservableObject {
 
@@ -12,11 +12,8 @@ final class ScreenConfig: ObservableObject {
     @Published private(set) var lastResult = ""
     @Published private(set) var synced = false
 
-    /// FE0A：0 = 电池仪表盘，1 = 时钟页面
-    @Published private(set) var page: UInt8 = 0
     /// FE0B 回读出来的屏幕时间，或刚才校时的结果
     @Published private(set) var screenTimeText = "—"
-    @Published private(set) var pageSupported = false
     @Published private(set) var timeSupported = false
     @Published private(set) var timeSyncInFlight = false
 
@@ -42,7 +39,6 @@ final class ScreenConfig: ObservableObject {
                 } else {
                     self.synced = false
                     self.timeSyncInFlight = false
-                    self.pageSupported = false
                     self.timeSupported = false
                 }
             }
@@ -89,7 +85,6 @@ final class ScreenConfig: ObservableObject {
             central.peripheral?.readValue(for: characteristic)
         }
 
-        readPage()
         readTime()
 
         synced = true
@@ -99,52 +94,6 @@ final class ScreenConfig: ObservableObject {
         } else {
             lastResult = "缺少特征：" + missing.joined(separator: "、")
             central.log.add("读取设置缺特征：\(missing.joined(separator: "、"))")
-        }
-    }
-
-    // MARK: - 页面
-
-    private func readPage() {
-        let uuid = ScreenConfigProfile.pageUUID
-        guard let characteristic = central.characteristic(uuid) else {
-            pageSupported = false
-            page = 0
-            return
-        }
-        pageSupported = true
-        central.observe(uuid) { [weak self] data in
-            guard let self = self, let value = data.first else { return }
-            self.page = (value == ScreenConfigProfile.clockPage) ? ScreenConfigProfile.clockPage : ScreenConfigProfile.dashboardPage
-        }
-        central.peripheral?.readValue(for: characteristic)
-    }
-
-    func setPage(_ newPage: UInt8) {
-        guard central.isConnected else {
-            lastResult = "未连接"
-            return
-        }
-        let uuid = ScreenConfigProfile.pageUUID
-        guard let characteristic = central.characteristic(uuid) else {
-            lastResult = "当前屏幕固件不支持切页（需 V1.18 及以上）"
-            central.log.add(lastResult)
-            return
-        }
-        let target: UInt8 = (newPage == ScreenConfigProfile.clockPage)
-            ? ScreenConfigProfile.clockPage : ScreenConfigProfile.dashboardPage
-        let previous = page
-        page = target
-        central.write(Data([target]), to: characteristic) { [weak self] error in
-            guard let self = self else { return }
-            if let error = error {
-                self.page = previous
-                self.lastResult = "切页失败：\(error.localizedDescription)"
-                self.central.log.add(self.lastResult)
-            } else {
-                self.lastResult = (target == ScreenConfigProfile.clockPage)
-                    ? "已切到时钟页面" : "已切到电池仪表盘"
-                self.central.log.add(self.lastResult)
-            }
         }
     }
 

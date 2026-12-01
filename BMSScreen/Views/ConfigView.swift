@@ -48,18 +48,8 @@ struct ConfigView: View {
                     }
                 }
 
-                Section(header: Text("页面与时间"),
-                        footer: Text(pageFooter)) {
-                    Picker("屏幕页面", selection: Binding(
-                        get: { config.page },
-                        set: { config.setPage($0) }
-                    )) {
-                        Text("电池仪表盘").tag(ScreenConfigProfile.dashboardPage)
-                        Text("时钟页面").tag(ScreenConfigProfile.clockPage)
-                    }
-                    .pickerStyle(SegmentedPickerStyle())
-                    .disabled(!central.isConnected || !config.pageSupported)
-
+                Section(header: Text("屏幕时间"),
+                        footer: Text(timeFooter)) {
                     HStack {
                         Text("手机时间")
                         Spacer()
@@ -132,14 +122,11 @@ struct ConfigView: View {
         .navigationViewStyle(StackNavigationViewStyle())
     }
 
-    private var pageFooter: String {
-        if central.isConnected && !config.pageSupported {
-            return "当前屏幕固件不支持切页，请先升级到 V1.18 及以上。"
-        }
+    private var timeFooter: String {
         if central.isConnected && !config.timeSupported {
-            return "当前屏幕固件不支持校时，请先升级到 V1.18 及以上。"
+            return "当前屏幕固件不支持校时，请先升级到 V1.21 及以上。"
         }
-        return "切页会存到屏幕 flash，重启后保持。屏幕本身没有 RTC，每次连接 App 会自动按手机时间校时；时间不保存，断电后需重新连一次。"
+        return "屏幕顶部显示 HH:MM，时间来自手机。屏幕本身没有 RTC，每次连接 App 会自动按手机时间校时；时间不保存，断电后需重新连一次。"
     }
 
     private var protocolItems: [ProtocolItem] {
@@ -150,7 +137,6 @@ struct ConfigView: View {
             ProtocolItem(name: "PATCH_LEN", uuid: profile.patchLenUUID.uuidString),
             ProtocolItem(name: "PATCH_DATA", uuid: profile.patchDataUUID.uuidString),
             ProtocolItem(name: "STATUS", uuid: profile.statusUUID.uuidString),
-            ProtocolItem(name: "FE0A 页面", uuid: "0000FE0A-0000-1000-8000-00805F9B34FB"),
             ProtocolItem(name: "FE0B 校时", uuid: "0000FE0B-0000-1000-8000-00805F9B34FB")
         ]
     }
