@@ -32,8 +32,13 @@ final class ScreenConfig: ObservableObject {
             .sink { [weak self] ready in
                 guard let self = self else { return }
                 if ready {
-                    self.readAll()
-                    self.scheduleAutoSync()
+                    /* 从 didDiscoverCharacteristics 回调里退一帧再发读请求，
+                       避免在服务发现回调堆栈里直接操作 CBPeripheral。 */
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self = self, self.central.isConnected else { return }
+                        self.readAll()
+                        self.scheduleAutoSync()
+                    }
                 } else {
                     self.synced = false
                     self.timeSyncInFlight = false
