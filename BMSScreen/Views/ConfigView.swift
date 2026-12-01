@@ -1,8 +1,19 @@
 import SwiftUI
+import Combine
 
 struct ConfigView: View {
     @EnvironmentObject private var central: BLECentral
     @ObservedObject var config: ScreenConfig
+
+    @State private var now = Date()
+    private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    private static let clockFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter
+    }()
 
     var body: some View {
         NavigationView {
@@ -34,6 +45,37 @@ struct ConfigView: View {
                                     .foregroundColor(.secondary)
                             }
                         }
+                    }
+                }
+
+                Section(header: Text("页面与时间"),
+                        footer: Text(pageFooter)) {
+                    Picker("屏幕页面", selection: Binding(
+                        get: { config.page },
+                        set: { config.setPage($0) }
+                    )) {
+                        Text("电池仪表盘").tag(ScreenConfigProfile.dashboardPage)
+                        Text("时钟页面").tag(ScreenConfigProfile.clockPage)
+                    }
+                    .pickerStyle(SegmentedPickerStyle())
+                    .disabled(!central.isConnected || !config.pageSupported)
+
+                    HStack {
+                        Text("手机时间")
+                        Spacer()
+                        Text(Self.clockFormatter.string(from: now))
+                            .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                    }
+
+                    HStack {
+                        Button(config.timeSyncInFlight ? "校时中…" : "同步时间") {
+                            config.syncTime()
+                        }
+                        .disabled(!central.isConnected || !config.timeSupported || config.timeSyncInFlight)
+                        Spacer()
+                        Text(config.screenTimeText)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(.secondary)
                     }
                 }
 
@@ -85,8 +127,19 @@ struct ConfigView: View {
                     config.readAll()
                 }
             }
+            .onReceive(ticker) { now = $0 }
         }
         .navigationViewStyle(StackNavigationViewStyle())
+    }
+
+    private var pageFooter: String {
+        if central.isConnected && !config.pageSupported {
+            return "当前屏幕固件不支持切页，请先升级到 V1.18 及以上。"
+        }
+        if central.isConnected && !config.timeSupported {
+            return "当前屏幕固件不支持校时，请先升级到 V1.18 及以上。"
+        }
+        return "切页会存到屏幕 flash，重启后保持。屏幕本身没有 RTC，每次连接 App 会自动按手机时间校时；时间不保存，断电后需重新连一次。"
     }
 
     private var protocolItems: [ProtocolItem] {
@@ -96,7 +149,9 @@ struct ConfigView: View {
             ProtocolItem(name: "GPIO_MAP", uuid: profile.gpioMapUUID.uuidString),
             ProtocolItem(name: "PATCH_LEN", uuid: profile.patchLenUUID.uuidString),
             ProtocolItem(name: "PATCH_DATA", uuid: profile.patchDataUUID.uuidString),
-            ProtocolItem(name: "STATUS", uuid: profile.statusUUID.uuidString)
+            ProtocolItem(name: "STATUS", uuid: profile.statusUUID.uuidString),
+            ProtocolItem(name: "FE0A 页面", uuid: "0000FE0A-0000-1000-8000-00805F9B34FB"),
+            ProtocolItem(name: "FE0B 校时", uuid: "0000FE0B-0000-1000-8000-00805F9B34FB")
         ]
     }
 }

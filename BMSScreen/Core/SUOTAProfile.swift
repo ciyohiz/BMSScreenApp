@@ -89,6 +89,14 @@ struct ScreenConfigProfile {
     static let diagRecordUUID = CBUUID(string: "FE06")   // 4 字节：设置记录
     static let diagOtaUUID = CBUUID(string: "FE07")      // 8 字节：OTA 诊断
 
+    /// FE0A：屏幕页面，0 = 电池仪表盘，1 = 时钟页面，写入后存 flash
+    static let pageUUID = CBUUID(string: "FE0A")
+    /// FE0B：校时，7 字节 年-2000 / 月 / 日 / 时 / 分 / 秒 / 星期
+    static let timeUUID = CBUUID(string: "FE0B")
+
+    static let dashboardPage: UInt8 = 0
+    static let clockPage: UInt8 = 1
+
     static func characteristic(_ id: UInt16) -> CBUUID {
         return CBUUID(string: String(format: "%04X", id))
     }

@@ -2,8 +2,8 @@ import Foundation
 import Combine
 import CoreBluetooth
 
-/// 屏幕设置：七个 1 字节开关（FE01~FE09）+ 两个只读诊断（FE06 / FE07）。
-/// 写入立即生效并保存到屏幕 flash，重启后保持。
+/// 屏幕设置：七个 1 字节开关（FE01~FE09）、页面/校时（FE0A / FE0B）
+/// 和两个只读诊断（FE06 / FE07）。写入立即生效并保存到屏幕 flash。
 final class ScreenConfig: ObservableObject {
 
     @Published private(set) var values: [UInt16: Bool] = [:]
@@ -12,10 +12,36 @@ final class ScreenConfig: ObservableObject {
     @Published private(set) var lastResult = ""
     @Published private(set) var synced = false
 
+    /// FE0A：0 = 电池仪表盘，1 = 时钟页面
+    @Published private(set) var page: UInt8 = 0
+    /// FE0B 回读出来的屏幕时间，或刚才校时的结果
+    @Published private(set) var screenTimeText = "—"
+    @Published private(set) var pageSupported = false
+    @Published private(set) var timeSupported = false
+    @Published private(set) var timeSyncInFlight = false
+
     private let central: BLECentral
+    private var cancellables: Set<AnyCancellable> = []
+    private var autoSyncToken = 0
 
     init(central: BLECentral) {
         self.central = central
+        central.$ready
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] ready in
+                guard let self = self else { return }
+                if ready {
+                    self.readAll()
+                    self.scheduleAutoSync()
+                } else {
+                    self.synced = false
+                    self.timeSyncInFlight = false
+                    self.pageSupported = false
+                    self.timeSupported = false
+                }
+            }
+            .store(in: &cancellables)
     }
 
     func readAll() {
@@ -58,6 +84,9 @@ final class ScreenConfig: ObservableObject {
             central.peripheral?.readValue(for: characteristic)
         }
 
+        readPage()
+        readTime()
+
         synced = true
         if missing.isEmpty {
             lastResult = "已读取当前设置"
@@ -67,6 +96,145 @@ final class ScreenConfig: ObservableObject {
             central.log.add("读取设置缺特征：\(missing.joined(separator: "、"))")
         }
     }
+
+    // MARK: - 页面
+
+    private func readPage() {
+        let uuid = ScreenConfigProfile.pageUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            pageSupported = false
+            page = 0
+            return
+        }
+        pageSupported = true
+        central.observe(uuid) { [weak self] data in
+            guard let self = self, let value = data.first else { return }
+            self.page = (value == ScreenConfigProfile.clockPage) ? ScreenConfigProfile.clockPage : ScreenConfigProfile.dashboardPage
+        }
+        central.peripheral?.readValue(for: characteristic)
+    }
+
+    func setPage(_ newPage: UInt8) {
+        guard central.isConnected else {
+            lastResult = "未连接"
+            return
+        }
+        let uuid = ScreenConfigProfile.pageUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            lastResult = "当前屏幕固件不支持切页（需 V1.18 及以上）"
+            central.log.add(lastResult)
+            return
+        }
+        let target: UInt8 = (newPage == ScreenConfigProfile.clockPage)
+            ? ScreenConfigProfile.clockPage : ScreenConfigProfile.dashboardPage
+        let previous = page
+        page = target
+        central.write(Data([target]), to: characteristic) { [weak self] error in
+            guard let self = self else { return }
+            if let error = error {
+                self.page = previous
+                self.lastResult = "切页失败：\(error.localizedDescription)"
+                self.central.log.add(self.lastResult)
+            } else {
+                self.lastResult = (target == ScreenConfigProfile.clockPage)
+                    ? "已切到时钟页面" : "已切到电池仪表盘"
+                self.central.log.add(self.lastResult)
+            }
+        }
+    }
+
+    // MARK: - 校时
+
+    private func readTime() {
+        let uuid = ScreenConfigProfile.timeUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            timeSupported = false
+            screenTimeText = "—"
+            return
+        }
+        timeSupported = true
+        central.observe(uuid) { [weak self] data in
+            self?.updateScreenTime(data)
+        }
+        central.peripheral?.readValue(for: characteristic)
+    }
+
+    /// 每次连接自动校时一次：等设置读取的几帧回来后再写，避免和读请求抢。
+    private func scheduleAutoSync() {
+        autoSyncToken += 1
+        let token = autoSyncToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self = self,
+                  self.autoSyncToken == token,
+                  self.central.isConnected,
+                  self.timeSupported else { return }
+            self.syncTime(auto: true)
+        }
+    }
+
+    func syncTime(auto: Bool = false) {
+        guard central.isConnected else {
+            lastResult = "未连接"
+            return
+        }
+        let uuid = ScreenConfigProfile.timeUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            lastResult = "当前屏幕固件不支持校时（需 V1.18 及以上）"
+            central.log.add(lastResult)
+            return
+        }
+        guard !timeSyncInFlight else { return }
+        timeSyncInFlight = true
+        let now = Date()
+        central.write(Self.timePayload(now), to: characteristic) { [weak self] error in
+            guard let self = self else { return }
+            self.timeSyncInFlight = false
+            if let error = error {
+                self.lastResult = "校时失败：\(error.localizedDescription)"
+                self.central.log.add(self.lastResult)
+            } else {
+                self.screenTimeText = Self.timeText(now) + "（刚由手机校时）"
+                self.lastResult = auto ? "已连接，已按手机时间校时" : "已按手机时间校时"
+                self.central.log.add("校时 \(Self.timeText(now))")
+            }
+        }
+    }
+
+    private func updateScreenTime(_ data: Data) {
+        guard data.count >= 7 else { return }
+        if data[0] == 0 && data[1] == 0 && data[2] == 0 {
+            screenTimeText = "—（屏幕未校时）"
+            return
+        }
+        screenTimeText = String(format: "%04d-%02d-%02d %02d:%02d:%02d",
+                                2000 + Int(data[0]), Int(data[1]), Int(data[2]),
+                                Int(data[3]), Int(data[4]), Int(data[5]))
+    }
+
+    /// 7 字节：年-2000 / 月 / 日 / 时 / 分 / 秒 / 星期（0 = 周日）。
+    /// 星期只用于回读核对，固件会按日期自己算。
+    static func timePayload(_ date: Date) -> Data {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: "zh_CN")
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday], from: date)
+        let year = UInt8(clamping: (c.year ?? 2000) - 2000)
+        let month = UInt8(clamping: c.month ?? 1)
+        let day = UInt8(clamping: c.day ?? 1)
+        let hour = UInt8(clamping: c.hour ?? 0)
+        let minute = UInt8(clamping: c.minute ?? 0)
+        let second = UInt8(clamping: c.second ?? 0)
+        let weekday = UInt8(clamping: (c.weekday ?? 1) - 1)
+        return Data([year, month, day, hour, minute, second, weekday])
+    }
+
+    static func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter.string(from: date)
+    }
+
+    // MARK: - 开关
 
     func set(_ id: UInt16, on: Bool) {
         values[id] = on

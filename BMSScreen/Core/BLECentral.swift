@@ -44,6 +44,7 @@ final class BLECentral: NSObject, ObservableObject {
     @Published private(set) var devices: [DiscoveredDevice] = []
     @Published private(set) var isScanning = false
     @Published private(set) var isConnected = false
+    @Published private(set) var ready = false
     @Published private(set) var connectedName = ""
     @Published private(set) var connectedID: UUID?
     @Published private(set) var rssi: Int?
@@ -224,8 +225,10 @@ final class BLECentral: NSObject, ObservableObject {
         connectHandler = nil
         switch result {
         case .success:
+            ready = true
             log.add("服务发现完成，共 \(chars.count) 个特征")
         case .failure(let error):
+            ready = false
             log.add("准备失败：\(error.localizedDescription)")
         }
         handler?(result)
@@ -283,6 +286,7 @@ extension BLECentral: CBCentralManagerDelegate {
         connectedName = peripheral.name ?? ""
         connectedID = peripheral.identifier
         isConnected = true
+        ready = false
         writeLimit = max(20, peripheral.maximumWriteValueLength(for: .withResponse))
         log.add("已连接，开始发现服务…（单次可写 \(writeLimit) 字节）")
         peripheral.discoverServices(nil)
@@ -300,6 +304,7 @@ extension BLECentral: CBCentralManagerDelegate {
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         let wasConnected = isConnected
         isConnected = false
+        ready = false
         chars.removeAll()
         handlers.removeAll()
         notifyHandlers.removeAll()

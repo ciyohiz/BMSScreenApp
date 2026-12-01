@@ -23,9 +23,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>需要蓝牙连接 BMS 显示屏，用于固件升级和显示参数设置。</string>
+	<string>需要蓝牙连接 BMS 显示屏，用于固件升级、显示参数设置和时钟校时。</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>需要蓝牙连接 BMS 显示屏，用于固件升级和显示参数设置。</string>
+	<string>需要蓝牙连接 BMS 显示屏，用于固件升级、显示参数设置和时钟校时。</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIFileSharingEnabled</key>
