@@ -34,6 +34,8 @@ BMSScreenApp/
 3. 运行记录底部下载 Artifact `BMSScreen-ipa`，解压得 `BMSScreen.ipa`。
 4. 传到手机，TrollStore 打开安装。
 
+当前版本 `1.1.0`（build 2）已用这条流水线构建通过，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.1.0.ipa` 是本版带版本号的副本，`BMSScreen-v1.0.0.ipa` 留作回退。
+
 Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_BUNDLE_IDENTIFIER`。
 
 ## 使用流程
@@ -108,3 +110,4 @@ iOS 端每次连上会先读 FE0A/FE0B，再自动写一次手机当前时间；
 - iOS 不能主动设 MTU，实际按系统协商值走（一般 185，可写 182 字节/块）；低于 67 时 App 会提示传输偏慢。
 - 升级中断连不会自动续传，屏幕重新上电即回到旧固件。
 - 只推 SUOTA 镜像；`fw_multi_part_spi.bin` 整包仍用 SmartSnippets Toolbox 手动烧。
+- iOS 侧的切页、校时只在代码层与云端编译验证过，还没上真机 + 真实屏联调；首测重点看：切页是否立即上屏、时钟是否走秒、重启后是否保持页面、重连是否自动校时。
