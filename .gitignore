@@ -1,0 +1,4 @@
+build/
+*.xcodeproj
+BMSScreen/Resources/Info.plist.generated
+.DS_Store
