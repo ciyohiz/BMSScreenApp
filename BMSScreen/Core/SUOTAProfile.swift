@@ -92,6 +92,12 @@ struct ScreenConfigProfile {
     /// FE0B：校时，7 字节 年-2000 / 月 / 日 / 时 / 分 / 秒 / 星期
     static let timeUUID = CBUUID(string: "FE0B")
 
+    /// FE0C：屏幕电源，1 = 开，0 = 关（仅本次运行，重启后自动亮）
+    static let screenUUID = CBUUID(string: "FE0C")
+
+    /// FE0D：背光亮度，0–255
+    static let brightnessUUID = CBUUID(string: "FE0D")
+
     static func characteristic(_ id: UInt16) -> CBUUID {
         return CBUUID(string: String(format: "%04X", id))
     }

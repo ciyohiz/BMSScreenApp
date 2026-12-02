@@ -17,6 +17,14 @@ final class ScreenConfig: ObservableObject {
     @Published private(set) var timeSupported = false
     @Published private(set) var timeSyncInFlight = false
 
+    /// FE0C 屏幕电源（固件不持久化，开机强制亮屏）
+    @Published private(set) var screenOn = true
+    @Published private(set) var screenSupported = false
+
+    /// FE0D 背光亮度 0–255
+    @Published private(set) var brightness = 255
+    @Published private(set) var brightnessSupported = false
+
     private let central: BLECentral
     private var cancellables: Set<AnyCancellable> = []
     private var autoSyncToken = 0
@@ -40,6 +48,8 @@ final class ScreenConfig: ObservableObject {
                     self.synced = false
                     self.timeSyncInFlight = false
                     self.timeSupported = false
+                    self.screenSupported = false
+                    self.brightnessSupported = false
                 }
             }
             .store(in: &cancellables)
@@ -85,6 +95,8 @@ final class ScreenConfig: ObservableObject {
             central.peripheral?.readValue(for: characteristic)
         }
 
+        readScreen()
+        readBrightness()
         readTime()
 
         synced = true
@@ -94,6 +106,100 @@ final class ScreenConfig: ObservableObject {
         } else {
             lastResult = "缺少特征：" + missing.joined(separator: "、")
             central.log.add("读取设置缺特征：\(missing.joined(separator: "、"))")
+        }
+    }
+
+    // MARK: - 屏幕电源与亮度
+
+    private func readScreen() {
+        let uuid = ScreenConfigProfile.screenUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            screenSupported = false
+            screenOn = true
+            return
+        }
+        screenSupported = true
+        central.observe(uuid) { [weak self] data in
+            guard let self = self, let value = data.first else { return }
+            self.screenOn = value != 0
+        }
+        central.peripheral?.readValue(for: characteristic)
+    }
+
+    private func readBrightness() {
+        let uuid = ScreenConfigProfile.brightnessUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            brightnessSupported = false
+            brightness = 255
+            return
+        }
+        brightnessSupported = true
+        central.observe(uuid) { [weak self] data in
+            guard let self = self, let value = data.first else { return }
+            self.brightness = Int(value)
+        }
+        central.peripheral?.readValue(for: characteristic)
+    }
+
+    func setScreen(on: Bool) {
+        let previous = screenOn
+        screenOn = on
+        guard central.isConnected else {
+            lastResult = "未连接"
+            screenOn = previous
+            return
+        }
+        let uuid = ScreenConfigProfile.screenUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            lastResult = "当前屏幕固件不支持屏幕开关（需 V1.22 及以上）"
+            central.log.add(lastResult)
+            screenSupported = false
+            screenOn = previous
+            return
+        }
+        screenSupported = true
+        central.write(Data([on ? 0x01 : 0x00]), to: characteristic) { [weak self] error in
+            guard let self = self else { return }
+            if let error = error {
+                self.screenOn = previous
+                self.lastResult = "屏幕开关写入失败：\(error.localizedDescription)"
+                self.central.log.add(self.lastResult)
+            } else {
+                self.lastResult = on ? "屏幕已打开" : "屏幕已关闭"
+                self.central.log.add(self.lastResult)
+            }
+        }
+    }
+
+    /// 拖动时只更新本地数值，不写 BLE；松手后调用 commitBrightness()
+    func previewBrightness(_ value: Int) {
+        brightness = min(255, max(0, value))
+    }
+
+    func commitBrightness() {
+        let value = UInt8(clamping: brightness)
+        guard central.isConnected else {
+            lastResult = "未连接"
+            return
+        }
+        let uuid = ScreenConfigProfile.brightnessUUID
+        guard let characteristic = central.characteristic(uuid) else {
+            lastResult = "当前屏幕固件不支持亮度调节（需 V1.22 及以上）"
+            central.log.add(lastResult)
+            brightnessSupported = false
+            return
+        }
+        brightnessSupported = true
+        central.write(Data([value]), to: characteristic) { [weak self] error in
+            guard let self = self else { return }
+            if let error = error {
+                self.lastResult = "亮度写入失败：\(error.localizedDescription)"
+                self.central.log.add(self.lastResult)
+                self.central.peripheral?.readValue(for: characteristic)
+            } else {
+                self.lastResult = "亮度已设为 \(value)"
+                self.central.log.add(self.lastResult)
+            }
         }
     }
 

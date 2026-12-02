@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UIKit
 
 struct ConfigView: View {
     @EnvironmentObject private var central: BLECentral
@@ -33,18 +34,62 @@ struct ConfigView: View {
 
                 Section(header: Text("显示开关"),
                         footer: Text("都是 1 字节写入，改完立即生效并存到屏幕 flash（0x3F000），重启后保持。")) {
-                    ForEach(ScreenSwitch.all) { item in
-                        Toggle(isOn: Binding(
-                            get: { config.values[item.id] ?? false },
-                            set: { config.set(item.id, on: $0) }
-                        )) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title)
-                                Text(String(format: "0x%04X", item.id) + (item.detail.isEmpty ? "" : " · " + item.detail))
-                                    .font(.footnote)
-                                    .foregroundColor(.secondary)
+                    LazyVGrid(columns: [
+                        GridItem(.flexible(), spacing: 8),
+                        GridItem(.flexible(), spacing: 8)
+                    ], spacing: 8) {
+                        ForEach(ScreenSwitch.all) { item in
+                            HStack(spacing: 4) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title)
+                                        .font(.system(size: 13, weight: .medium))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.8)
+                                    Text(String(format: "0x%04X", item.id))
+                                        .font(.system(size: 9, design: .monospaced))
+                                        .foregroundColor(.secondary)
+                                }
+                                Spacer(minLength: 2)
+                                Toggle("", isOn: Binding(
+                                    get: { config.values[item.id] ?? false },
+                                    set: { config.set(item.id, on: $0) }
+                                ))
+                                .labelsHidden()
                             }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(Color(UIColor.secondarySystemGroupedBackground))
+                            .cornerRadius(8)
                         }
+                    }
+                }
+
+                Section(header: Text("屏幕与亮度"),
+                        footer: Text("0 = 背光全关，255 = 全亮。亮度保存到屏幕 flash，重启后保持；关闭屏幕仅本次生效，重启会自动亮屏。需 V1.22 及以上固件。")) {
+                    HStack {
+                        Text("屏幕显示")
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { config.screenOn },
+                            set: { config.setScreen(on: $0) }
+                        ))
+                        .labelsHidden()
+                        .disabled(!central.isConnected || !config.screenSupported)
+                    }
+
+                    HStack(spacing: 10) {
+                        Text("屏幕亮度")
+                        Slider(value: Binding(
+                            get: { Double(config.brightness) },
+                            set: { config.previewBrightness(Int($0.rounded())) }
+                        ), in: 0...255, step: 1, onEditingChanged: { editing in
+                            if !editing { config.commitBrightness() }
+                        })
+                        .disabled(!central.isConnected || !config.brightnessSupported)
+                        Text("\(config.brightness)")
+                            .font(.system(size: 13, design: .monospaced))
+                            .foregroundColor(.secondary)
+                            .frame(width: 32, alignment: .trailing)
                     }
                 }
 
@@ -137,7 +182,9 @@ struct ConfigView: View {
             ProtocolItem(name: "PATCH_LEN", uuid: profile.patchLenUUID.uuidString),
             ProtocolItem(name: "PATCH_DATA", uuid: profile.patchDataUUID.uuidString),
             ProtocolItem(name: "STATUS", uuid: profile.statusUUID.uuidString),
-            ProtocolItem(name: "FE0B 校时", uuid: "0000FE0B-0000-1000-8000-00805F9B34FB")
+            ProtocolItem(name: "FE0B 校时", uuid: "0000FE0B-0000-1000-8000-00805F9B34FB"),
+            ProtocolItem(name: "FE0C 屏幕电源", uuid: "0000FE0C-0000-1000-8000-00805F9B34FB"),
+            ProtocolItem(name: "FE0D 亮度", uuid: "0000FE0D-0000-1000-8000-00805F9B34FB")
         ]
     }
 }
