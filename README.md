@@ -34,7 +34,7 @@ BMSScreenApp/
 3. 运行记录底部下载 Artifact `BMSScreen-ipa`，解压得 `BMSScreen.ipa`。
 4. 传到手机，TrollStore 打开安装。
 
-当前版本 `1.3.0`（build 4）将用这条流水线构建，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.3.0.ipa` 是本版带版本号的副本，`BMSScreen-v1.2.0.ipa` 留作回退。
+当前版本 `1.3.0`（build 4）已用这条流水线构建通过，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.3.0.ipa` 是本版带版本号的副本，`BMSScreen-v1.2.0.ipa` 留作回退。
 
 Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_BUNDLE_IDENTIFIER`。
 
