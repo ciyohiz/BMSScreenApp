@@ -2,7 +2,7 @@
 
 给 `豆包-bms20261120`（DA14585 BMS 显示屏）用的 iPhone 工具：蓝牙连接、SUOTA 固件升级、八个显示开关（两列布局）、屏幕开关与 0–255 亮度调节，以及屏幕顶部 `HH:MM` 的校时。自用，走 TrollStore 免签安装。
 
-协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`（两者都是验证过能用的）。当前版本 `1.4.0`（build 5），对应固件 V1.23；V1.23 新增 `FE0E` 数值 ×2（剩余 Ah、电流、功率翻倍显示）。
+协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`（两者都是验证过能用的）。当前版本 `1.4.1`（build 6），对应固件 V1.23；V1.23 新增 `FE0E` 数值 ×2（剩余 Ah、电流、功率翻倍显示）。1.4.1 修复固件文件选择器：注册 `.img/.bin` 固件 UTI，改用 `UTType` 选择器并选中后拷贝到 App 临时目录，避免 Files 中固件变灰或读取失败。
 
 ## 目录结构
 
@@ -34,7 +34,7 @@ BMSScreenApp/
 3. 运行记录底部下载 Artifact `BMSScreen-ipa`，解压得 `BMSScreen.ipa`。
 4. 传到手机，TrollStore 打开安装。
 
-当前版本 `1.4.0`（build 5）已用这条流水线构建通过，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.4.0.ipa` 是本版带版本号的副本，`BMSScreen-v1.3.0.ipa` 留作回退。
+当前版本 `1.4.1`（build 6）已用这条流水线构建通过，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.4.1.ipa` 是本版带版本号的副本，`BMSScreen-v1.3.0.ipa` 留作回退。
 
 Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_BUNDLE_IDENTIFIER`。
 

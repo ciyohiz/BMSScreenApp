@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct OTAView: View {
     @EnvironmentObject private var central: BLECentral
@@ -137,8 +138,21 @@ struct FirmwarePicker: UIViewControllerRepresentable {
     let onPick: (URL) -> Void
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(documentTypes: ["public.data"], in: .open)
+        // .data alone makes some Files providers grey out an unknown .img,
+        // especially when it was just downloaded from WeChat/AirDrop. Add the
+        // explicit firmware UTI plus its dynamic type so the file stays
+        // selectable, and copy it into the app sandbox on pick.
+        var types: [UTType] = [.data]
+        if let firmware = UTType(filenameExtension: "img") {
+            types.append(firmware)
+        }
+        if let binary = UTType(filenameExtension: "bin") {
+            types.append(binary)
+        }
+
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: types, asCopy: true)
         picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
         picker.delegate = context.coordinator
         return picker
     }
