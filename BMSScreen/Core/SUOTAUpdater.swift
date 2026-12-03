@@ -2,12 +2,12 @@ import Foundation
 import Combine
 import CoreBluetooth
 
-/// 手机端 SUOTA 升级，流程与 tools/pc_suota.py、安卓 App 完全一致：
+/// 手机端 SUOTA 升级，顺序按 DA14585 SDK 官方流程：
 ///
 ///   1. 打开 STATUS 通知
-///   2. 写 GPIO_MAP = 0x05060300（SPI 引脚映射，不写第一块之后 flash 就失联）
-///   3. 等 1.8 s，让屏幕断电池、熄屏
-///   4. 写 MEM_DEV = 0x13000000（开始写入 SPI flash bank 0），等状态 0x10
+///   2. 写 MEM_DEV = 0x13000000（开始写入 SPI flash bank 0），等状态 0x10
+///   3. 等 2.0 s，让屏幕断电池、熄屏，SPI 总线交接完成
+///   4. 写 GPIO_MAP = 0x05060300（SPI 引脚映射，不写第一块之后 flash 就失联）
 ///   5. 每块：写 PATCH_LEN(2 字节) → 写 PATCH_DATA → 等状态 0x00/0x02
 ///   6. 写 MEM_DEV = 0xFE000000（结束），等状态 0x02（CRC 通过）
 ///   7. 设备约 1.5 s 后自动重启
@@ -111,7 +111,7 @@ final class SUOTAUpdater: ObservableObject {
                 return
             }
             self.central.log.add("状态通知已打开")
-            self.stepPinMap()
+            self.stepMemDev()
         }
     }
 
@@ -131,7 +131,7 @@ final class SUOTAUpdater: ObservableObject {
 
     // MARK: - 流程
 
-    private func stepPinMap() {
+    private func stepMemDev() {
         guard isRunning else { return }
         guard let pinMap = central.characteristic(profile.gpioMapUUID),
               let memDev = central.characteristic(profile.memDevUUID),
@@ -149,29 +149,41 @@ final class SUOTAUpdater: ObservableObject {
         }
 
         phase = .starting
-        message = "写 SPI 引脚映射 0x\(String(format: "%08X", profile.gpioMapValue))"
+        message = "请求写入 SPI flash bank 0"
         central.log.add("MTU 可写 \(limit) 字节，每块 \(chunk) 字节")
 
-        central.write(le32(profile.gpioMapValue), to: pinMap) { [weak self] error in
+        // 必须先写 MEM_DEV。设备的 GPIO_MAP 处理函数只在 mem_dev 已经是
+        // 图像设备时才接受引脚映射；先写 GPIO_MAP 会被回 0x08
+        // INVAL_MEM_TYPE，且此时 App 还没开始等 0x10，会直接以 0% 失败。
+        central.write(le32(profile.memImageSpiBank0), to: memDev) { [weak self] error in
             guard let self = self, self.check(error) else { return }
-            self.central.log.add("引脚映射已写入，等屏幕断开电池链路 \(self.profile.settleSeconds) 秒")
-            self.message = "等待屏幕断电池 / 熄屏"
-            DispatchQueue.main.asyncAfter(deadline: .now() + self.profile.settleSeconds) { [weak self] in
-                guard let self = self, self.isRunning else { return }
-                self.central.write(self.le32(self.profile.memImageSpiBank0), to: memDev) { [weak self] error in
-                    guard let self = self, self.check(error) else { return }
-                    self.central.log.add("已请求写入 SPI flash bank 0，等 IMG_STARTED")
-                    self.waitStatus([0x10], timeout: 8, label: "等待设备进入接收状态") { [weak self] code in
-                        guard let self = self else { return }
-                        guard let status = code, status == 0x10 else {
-                            self.fail("设备没有进入接收状态")
-                            return
-                        }
-                        self.central.log.add("设备已进入接收状态，开始传输")
-                        self.beginUpload(patchLen: patchLen, patchData: patchData)
-                    }
+            self.central.log.add("已请求写入 SPI flash bank 0，等 IMG_STARTED")
+            self.waitStatus([0x10], timeout: 8, label: "等待设备进入接收状态") { [weak self] code in
+                guard let self = self else { return }
+                guard let status = code, status == 0x10 else {
+                    self.fail("设备没有进入接收状态")
+                    return
+                }
+                self.central.log.add("设备已进入接收状态，等屏幕断电池 \(self.profile.settleSeconds) 秒")
+                self.message = "等待屏幕断电池 / 熄屏"
+                DispatchQueue.main.asyncAfter(deadline: .now() + self.profile.settleSeconds) { [weak self] in
+                    guard let self = self, self.isRunning else { return }
+                    self.stepPinMap(pinMap: pinMap, patchLen: patchLen, patchData: patchData)
                 }
             }
+        }
+    }
+
+    private func stepPinMap(pinMap: CBCharacteristic,
+                            patchLen: CBCharacteristic,
+                            patchData: CBCharacteristic) {
+        guard isRunning else { return }
+        phase = .starting
+        message = "写 SPI 引脚映射 0x\(String(format: "%08X", profile.gpioMapValue))"
+        central.write(le32(profile.gpioMapValue), to: pinMap) { [weak self] error in
+            guard let self = self, self.check(error) else { return }
+            self.central.log.add("引脚映射已写入，开始传输")
+            self.beginUpload(patchLen: patchLen, patchData: patchData)
         }
     }
 

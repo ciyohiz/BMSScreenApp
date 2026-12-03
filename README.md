@@ -2,7 +2,7 @@
 
 给 `豆包-bms20261120`（DA14585 BMS 显示屏）用的 iPhone 工具：蓝牙连接、SUOTA 固件升级、八个显示开关（两列布局）、屏幕开关与 0–255 亮度调节，以及屏幕顶部 `HH:MM` 的校时。自用，走 TrollStore 免签安装。
 
-协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`（两者都是验证过能用的）。当前版本 `1.4.1`（build 6），对应固件 V1.23；V1.23 新增 `FE0E` 数值 ×2（剩余 Ah、电流、功率翻倍显示）。1.4.1 修复固件文件选择器：注册 `.img/.bin` 固件 UTI，改用 `UTType` 选择器并选中后拷贝到 App 临时目录，避免 Files 中固件变灰或读取失败。
+协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`。当前版本 `1.4.2`（build 7），对应固件 V1.23；V1.23 新增 `FE0E` 数值 ×2（剩余 Ah、电流、功率翻倍显示）。1.4.1 修复固件文件选择器；1.4.2 修复 OTA 首包 `INVAL_MEM_TYPE`：改为先写 `MEM_DEV`、收到 `0x10 IMG_STARTED` 后再写 `GPIO_MAP`。
 
 ## 目录结构
 
@@ -34,7 +34,7 @@ BMSScreenApp/
 3. 运行记录底部下载 Artifact `BMSScreen-ipa`，解压得 `BMSScreen.ipa`。
 4. 传到手机，TrollStore 打开安装。
 
-当前版本 `1.4.1`（build 6）已用这条流水线构建通过，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.4.1.ipa` 是本版带版本号的副本，`BMSScreen-v1.3.0.ipa` 留作回退。
+当前版本 `1.4.2`（build 7）用这条流水线构建，产物放 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.4.2.ipa` 是本版带版本号的副本，`BMSScreen-v1.4.1.ipa`、`BMSScreen-v1.3.0.ipa` 留作回退。
 
 Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_BUNDLE_IDENTIFIER`。
 
@@ -67,12 +67,14 @@ Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_
 流程：
 
 1. 打开 STATUS 通知
-2. 写 GPIO_MAP = `0x05060300`（SPI 引脚映射；不写或写错，第一块之后 flash 就失联，报 `0x14 INVAL_PRODUCT_HDR`）
-3. 等 1.8 s，让屏幕断电池、熄屏
-4. 写 MEM_DEV = `0x13000000`（镜像写入 SPI flash bank 0），等状态 `0x10 IMG_STARTED`
+2. 写 MEM_DEV = `0x13000000`（镜像写入 SPI flash bank 0），等状态 `0x10 IMG_STARTED`
+3. 等 2.0 s，让屏幕断电池、熄屏，SPI 总线交接完成
+4. 写 GPIO_MAP = `0x05060300`（SPI 引脚映射；不写或写错，第一块之后 flash 就失联，报 `0x14 INVAL_PRODUCT_HDR`）
 5. 每块：写 PATCH_LEN（**2 字节**小端，块长）→ 写 PATCH_DATA → 等状态 `0x00` 或 `0x02`
 6. 写 MEM_DEV = `0xFE000000`（结束），等状态 `0x02 CMP_OK`；`0x04` = CRC 失败
 7. 设备约 1.5 s 后自动重启
+
+**顺序不能反**：设备的 `GPIO_MAP` 处理函数要求 `mem_dev` 已经是图像设备。先写 `GPIO_MAP` 会立即回 `0x08 INVAL_MEM_TYPE`，表现为选完固件点升级后 0% 失败、一个字节都没传。
 
 **尾部 XOR**：镜像末尾要追加 1 字节，使整包异或结果为 0。App 自动计算并追加，日志里会打印这个字节。
 

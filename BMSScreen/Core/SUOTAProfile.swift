@@ -30,8 +30,8 @@ struct SUOTAProfile {
     /// PATCH_DATA 单块上限，实际取 min(244, 系统协商的可写长度)
     var maxChunk = 244
 
-    /// 写完 GPIO_MAP 后等屏幕断电熄屏的时间
-    var settleSeconds: Double = 1.8
+    /// 设备进入接收状态后，等屏幕断电、SPI 总线交接完成的时间
+    var settleSeconds: Double = 2.0
 }
 
 /// STATUS 特征回的错误码
