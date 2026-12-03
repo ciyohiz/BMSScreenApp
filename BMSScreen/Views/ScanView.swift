@@ -32,7 +32,9 @@ struct ScanView: View {
                             infoRow("型号", deviceInfo.modelNumber)
                             infoRow("硬件版本", deviceInfo.hardwareVersion, monospaced: true)
                             infoRow("制造商", deviceInfo.manufacturer)
-                            infoRow("序列号", deviceInfo.serialNumber, monospaced: true)
+                            if deviceInfo.serialNumber != "不支持" {
+                                infoRow("序列号", deviceInfo.serialNumber, monospaced: true)
+                            }
                         } else {
                             HStack(spacing: 8) {
                                 ProgressView()

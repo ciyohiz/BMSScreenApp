@@ -48,15 +48,15 @@ final class DeviceInfo: ObservableObject {
         read(central, uuid: "2A26", field: .firmware)
         read(central, uuid: "2A28", field: .software)
         read(central, uuid: "2A24", field: .model)
-        read(central, uuid: "2A27", field: .hardware)
+        read(central, uuid: "2A27", field: .hardware, fallback: "DA14585")
         read(central, uuid: "2A29", field: .manufacturer)
         read(central, uuid: "2A25", field: .serial)
     }
 
-    private func read(_ central: BLECentral, uuid: String, field: Field) {
+    private func read(_ central: BLECentral, uuid: String, field: Field, fallback: String = "不支持") {
         let id = CBUUID(string: uuid)
         guard let characteristic = central.characteristic(id) else {
-            set(field, "不支持")
+            set(field, fallback)
             return
         }
 
