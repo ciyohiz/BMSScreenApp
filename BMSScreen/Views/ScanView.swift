@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ScanView: View {
     @EnvironmentObject private var central: BLECentral
+    @StateObject private var deviceInfo = DeviceInfo()
     @State private var connectingID: UUID?
     @State private var errorText = ""
     @State private var onlyBMS = false
@@ -21,6 +22,27 @@ struct ScanView: View {
                     }
                 }
 
+                if central.isConnected {
+                    Section(header: Text("设备信息"),
+                            footer: Text("版本来自设备标准 DIS 服务（0x180A）。")) {
+                        if central.ready {
+                            infoRow("固件版本", deviceInfo.firmwareVersion,
+                                    monospaced: true, emphasized: true)
+                            infoRow("软件版本", deviceInfo.softwareVersion, monospaced: true)
+                            infoRow("型号", deviceInfo.modelNumber)
+                            infoRow("硬件版本", deviceInfo.hardwareVersion, monospaced: true)
+                            infoRow("制造商", deviceInfo.manufacturer)
+                            infoRow("序列号", deviceInfo.serialNumber, monospaced: true)
+                        } else {
+                            HStack(spacing: 8) {
+                                ProgressView()
+                                Text("正在读取设备信息…")
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                }
+
                 Section(header: Text("附近设备（\(filtered.count)）")) {
                     Toggle("只看 BMS-OTA", isOn: $onlyBMS)
                         .font(.footnote)
@@ -33,6 +55,10 @@ struct ScanView: View {
                     }
                 }
 
+                if central.isConnected {
+                    OTAView(updater: central.updater)
+                }
+
                 if !errorText.isEmpty {
                     Section(header: Text("错误")) {
                         Text(errorText)
@@ -42,7 +68,7 @@ struct ScanView: View {
                 }
             }
             .listStyle(GroupedListStyle())
-            .navigationTitle("BMS 屏")
+            .navigationTitle("BMS屏幕设置")
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(central.isScanning ? "停止" : "扫描") {
@@ -56,6 +82,23 @@ struct ScanView: View {
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
+        .onAppear {
+            if central.ready {
+                deviceInfo.readAll(using: central)
+            }
+        }
+        .onChange(of: central.ready) { ready in
+            if ready {
+                deviceInfo.readAll(using: central)
+            } else {
+                deviceInfo.reset()
+            }
+        }
+        .onChange(of: central.isConnected) { connected in
+            if !connected {
+                deviceInfo.reset()
+            }
+        }
     }
 
     private var filtered: [DiscoveredDevice] {
@@ -63,6 +106,22 @@ struct ScanView: View {
         return list.sorted { a, b in
             if a.hasSUOTA != b.hasSUOTA { return a.hasSUOTA }
             return a.rssi > b.rssi
+        }
+    }
+
+    private func infoRow(_ title: String,
+                         _ value: String,
+                         monospaced: Bool = false,
+                         emphasized: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+            Spacer(minLength: 12)
+            Text(value)
+                .font(monospaced
+                      ? Font.system(size: 13, weight: emphasized ? .semibold : .regular, design: .monospaced)
+                      : Font.body)
+                .foregroundColor(emphasized ? .primary : .secondary)
+                .multilineTextAlignment(.trailing)
         }
     }
 

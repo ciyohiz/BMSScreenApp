@@ -10,17 +10,13 @@ struct RootView: View {
                 .tabItem { Label("设备", systemImage: "antenna.radiowaves.left.and.right") }
                 .tag(0)
 
-            OTAView(updater: central.updater)
-                .tabItem { Label("升级", systemImage: "arrow.up.doc") }
-                .tag(1)
-
             ConfigView(config: central.screenConfig)
                 .tabItem { Label("屏设置", systemImage: "slider.horizontal.3") }
-                .tag(2)
+                .tag(1)
 
             LogView(log: central.log)
                 .tabItem { Label("日志", systemImage: "text.alignleft") }
-                .tag(3)
+                .tag(2)
         }
     }
 }

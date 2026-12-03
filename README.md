@@ -1,8 +1,8 @@
-# BMS 屏 iOS 配套 App
+# BMS屏幕设置 iOS 配套 App
 
-给 `豆包-bms20261120`（DA14585 BMS 显示屏）用的 iPhone 工具：蓝牙连接、SUOTA 固件升级、八个显示开关（两列布局）、屏幕开关与 0–255 亮度调节，以及屏幕顶部 `HH:MM` 的校时。自用，走 TrollStore 免签安装。
+给 `豆包-bms20261120`（DA14585 BMS 显示屏）用的 iPhone 工具：蓝牙连接、设备版本信息、SUOTA 固件升级、八个显示开关（两列布局）、屏幕开关与 0–255 亮度调节，以及屏幕顶部 `HH:MM` 的校时。自用，走 TrollStore 免签安装。
 
-协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`。当前版本 `1.4.2`（build 7），对应固件 V1.23；V1.23 新增 `FE0E` 数值 ×2（剩余 Ah、电流、功率翻倍显示）。1.4.1 修复固件文件选择器；1.4.2 修复 OTA 首包 `INVAL_MEM_TYPE`：改为先写 `MEM_DEV`、收到 `0x10 IMG_STARTED` 后再写 `GPIO_MAP`。
+协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`。当前版本 `1.5.0`（build 8），对应固件 V1.23；V1.23 新增 `FE0E` 数值 ×2（剩余 Ah、电流、功率翻倍显示）。1.4.1 修复固件文件选择器；1.4.2 修复 OTA 首包 `INVAL_MEM_TYPE`；1.5.0 把固件升级移进设备页，连接后显示在附近设备下方，并读取 DIS 固件/软件/硬件版本，App 改名“BMS屏幕设置”。
 
 ## 目录结构
 
@@ -16,6 +16,7 @@ BMSScreenApp/
    │  ├─ BLECentral.swift   扫描 / 连接 / 串行写入
    │  ├─ SUOTAProfile.swift 协议常量、状态码、八个开关定义
    │  ├─ SUOTAUpdater.swift 升级状态机
+   │  ├─ DeviceInfo.swift   读取 DIS 固件/软件/硬件版本
    │  ├─ ScreenConfig.swift 开关写入 + 只读诊断
    │  ├─ FirmwareFile.swift 镜像读取、70 51 校验、XOR
    │  └─ EventLog.swift     日志
@@ -34,21 +35,22 @@ BMSScreenApp/
 3. 运行记录底部下载 Artifact `BMSScreen-ipa`，解压得 `BMSScreen.ipa`。
 4. 传到手机，TrollStore 打开安装。
 
-当前版本 `1.4.2`（build 7）用这条流水线构建，产物放 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.4.2.ipa` 是本版带版本号的副本，`BMSScreen-v1.4.1.ipa`、`BMSScreen-v1.3.0.ipa` 留作回退。
+当前版本 `1.5.0`（build 8）用这条流水线构建，产物放 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.5.0.ipa` 是本版带版本号的副本，`BMSScreen-v1.4.2.ipa`、`BMSScreen-v1.4.1.ipa` 留作回退。
 
 Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_BUNDLE_IDENTIFIER`。
 
 ## 使用流程
 
-- **设备页**：扫描（带 `OTA` 标记的是广告里含 FEF5 的屏）→ 连接。屏幕平时在扫电池，只在上电后的广播窗口能被连，搜不到就断电重上电。
-- **升级页**：选 `fw_image_1*.img`，页面会显示大小、块数、文件头 `70 51` 校验、尾部 XOR → 开始升级。
+- **设备页**：扫描（带 `OTA` 标记的是广告里含 FEF5 的屏）→ 连接。屏幕平时在扫电池，只在上电后的广播窗口能被连，搜不到就断电重上电。连接成功后：
+  - “当前设备”下面显示固件版本（0x2A26）、软件版本（0x2A28）、型号、硬件版本、制造商、序列号，版本来自设备标准 DIS 服务。
+  - “附近设备”下面出现“固件升级”卡片，选 `fw_image_1*.img`，显示大小、块数、文件头 `70 51` 校验、尾部 XOR → 开始升级。未连接时整个升级卡片不显示。
 - **屏设置页**：八个显示开关（一行两个）、“屏幕与亮度”卡片、屏幕时间校时、FE06/FE07 只读诊断，连上会自动读一次当前值。
   - 屏幕开关写 `FE0C`：关 = 面板命令关闭 + 背光关，蓝牙仍保持连接；只本次运行有效，屏幕重启后自动亮。
   - 亮度滑块写 `FE0D`：0–255，0 = 背光全关，255 = 全亮；松手才写入，亮度保存到屏幕 flash，重启后保持。
   - 数值 ×2 写 `FE0E`：开 = 剩余 Ah、电流、功率按 2 倍显示；只影响屏上显示，不改原始采样和蓝牙回读值。
   - 固件 V1.21 起只有电池仪表盘，时间显示在仪表盘顶部；App 不再提供“电池仪表盘 / 时钟页面”切换。
   - 连上后 App 自动按手机时间校时一次；也可以点“同步时间”重校。屏幕没有 RTC，时间不保存，断电后重连再校。
-  - 连到 V1.20 及更早固件时，校时卡片会提示不支持，先用升级页把屏幕升到 V1.21。
+  - 连到 V1.20 及更早固件时，校时卡片会提示不支持，先用设备页的“固件升级”把屏幕升到 V1.21。
 - **日志页**：全流程时间戳，出问题看这里。
 
 ## SUOTA 协议（已按固件核对）
