@@ -1,8 +1,8 @@
 # BMS 屏 iOS 配套 App
 
-给 `豆包-bms20261120`（DA14585 BMS 显示屏）用的 iPhone 工具：蓝牙连接、SUOTA 固件升级、七个显示开关（两列布局）、屏幕开关与 0–255 亮度调节，以及屏幕顶部 `HH:MM` 的校时。自用，走 TrollStore 免签安装。
+给 `豆包-bms20261120`（DA14585 BMS 显示屏）用的 iPhone 工具：蓝牙连接、SUOTA 固件升级、八个显示开关（两列布局）、屏幕开关与 0–255 亮度调节，以及屏幕顶部 `HH:MM` 的校时。自用，走 TrollStore 免签安装。
 
-协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`（两者都是验证过能用的）。当前版本 `1.3.0`（build 4），对应固件 V1.22；V1.22 新增 `FE0C` 屏幕电源和 `FE0D` 亮度。
+协议已经和固件源码对齐，参照物是 `tools/pc_suota.py` 与 `安卓APP/BmsScreenCtrl`（两者都是验证过能用的）。当前版本 `1.4.0`（build 5），对应固件 V1.23；V1.23 新增 `FE0E` 数值 ×2（剩余 Ah、电流、功率翻倍显示）。
 
 ## 目录结构
 
@@ -14,7 +14,7 @@ BMSScreenApp/
    ├─ App/          BMSScreenApp.swift, RootView.swift
    ├─ Core/
    │  ├─ BLECentral.swift   扫描 / 连接 / 串行写入
-   │  ├─ SUOTAProfile.swift 协议常量、状态码、七个开关定义
+   │  ├─ SUOTAProfile.swift 协议常量、状态码、八个开关定义
    │  ├─ SUOTAUpdater.swift 升级状态机
    │  ├─ ScreenConfig.swift 开关写入 + 只读诊断
    │  ├─ FirmwareFile.swift 镜像读取、70 51 校验、XOR
@@ -34,7 +34,7 @@ BMSScreenApp/
 3. 运行记录底部下载 Artifact `BMSScreen-ipa`，解压得 `BMSScreen.ipa`。
 4. 传到手机，TrollStore 打开安装。
 
-当前版本 `1.3.0`（build 4）已用这条流水线构建通过，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.3.0.ipa` 是本版带版本号的副本，`BMSScreen-v1.2.0.ipa` 留作回退。
+当前版本 `1.4.0`（build 5）已用这条流水线构建通过，产物在 `dist\BMSScreen.ipa`；`dist\BMSScreen-v1.4.0.ipa` 是本版带版本号的副本，`BMSScreen-v1.3.0.ipa` 留作回退。
 
 Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_BUNDLE_IDENTIFIER`。
 
@@ -42,9 +42,10 @@ Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_
 
 - **设备页**：扫描（带 `OTA` 标记的是广告里含 FEF5 的屏）→ 连接。屏幕平时在扫电池，只在上电后的广播窗口能被连，搜不到就断电重上电。
 - **升级页**：选 `fw_image_1*.img`，页面会显示大小、块数、文件头 `70 51` 校验、尾部 XOR → 开始升级。
-- **屏设置页**：七个显示开关（一行两个）、“屏幕与亮度”卡片、屏幕时间校时、FE06/FE07 只读诊断，连上会自动读一次当前值。
+- **屏设置页**：八个显示开关（一行两个）、“屏幕与亮度”卡片、屏幕时间校时、FE06/FE07 只读诊断，连上会自动读一次当前值。
   - 屏幕开关写 `FE0C`：关 = 面板命令关闭 + 背光关，蓝牙仍保持连接；只本次运行有效，屏幕重启后自动亮。
   - 亮度滑块写 `FE0D`：0–255，0 = 背光全关，255 = 全亮；松手才写入，亮度保存到屏幕 flash，重启后保持。
+  - 数值 ×2 写 `FE0E`：开 = 剩余 Ah、电流、功率按 2 倍显示；只影响屏上显示，不改原始采样和蓝牙回读值。
   - 固件 V1.21 起只有电池仪表盘，时间显示在仪表盘顶部；App 不再提供“电池仪表盘 / 时钟页面”切换。
   - 连上后 App 自动按手机时间校时一次；也可以点“同步时间”重校。屏幕没有 RTC，时间不保存，断电后重连再校。
   - 连到 V1.20 及更早固件时，校时卡片会提示不支持，先用升级页把屏幕升到 V1.21。
@@ -81,7 +82,7 @@ Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_
 
 ## 显示开关、屏幕电源与亮度
 
-七个 1 字节显示开关，都挂在 SUOTA 服务里，写入立即生效并存到屏幕 flash（`0x3F000`）。App 里按两列网格排列：
+八个 1 字节显示开关，都挂在 SUOTA 服务里，写入立即生效并存到屏幕 flash（`0x3F000`）。App 里按两列网格排列：
 
 | 特征 | 作用 | 值 |
 | --- | --- | --- |
@@ -92,6 +93,7 @@ Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_
 | FE05 | 旋转 180° | 0/1 |
 | FE08 | BGR 色序 | 0/1 |
 | FE09 | 铁塔优先 | 0 极空优先 / 1 铁塔优先 |
+| FE0E | 数值 ×2 | 0 正常 / 1 剩余 Ah、电流、功率翻倍显示 |
 | FE06 | 设置记录（只读） | 4 字节 |
 | FE07 | OTA 诊断（只读） | 8 字节 |
 
@@ -101,6 +103,8 @@ Bundle ID `com.chenyonghua.bmsscreen`，要改在 `project.yml` 里改 `PRODUCT_
 | --- | --- | --- |
 | FE0C | 屏幕电源 | 1 开 / 0 关；只读回运行状态，不持久化 |
 | FE0D | 背光亮度 | 0–255；0 全关，255 全亮；保存到 flash，重启保持 |
+
+数值 ×2 是 V1.23 新增，`FE0E` 写 1 开启、写 0 关闭，保存到设置记录第 5 字节，重启后保持；只在屏上显示层相乘，原始采样不变。
 
 ## 屏幕时间校时
 

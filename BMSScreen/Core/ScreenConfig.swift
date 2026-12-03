@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import CoreBluetooth
 
-/// 屏幕设置：七个 1 字节开关（FE01~FE09）、校时（FE0B）
+/// 屏幕设置：八个 1 字节开关（FE01~FE09、FE0E）、校时（FE0B）
 /// 和两个只读诊断（FE06 / FE07）。写入立即生效并保存到屏幕 flash。
 final class ScreenConfig: ObservableObject {
 

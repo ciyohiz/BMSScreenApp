@@ -68,7 +68,7 @@ enum SUOTAStatus {
     }
 }
 
-/// 屏上的七个 1 字节开关（都在 SUOTA 服务里），写入立即生效并落到 flash
+/// 屏上的八个 1 字节开关（都在 SUOTA 服务里），写入立即生效并落到 flash
 struct ScreenSwitch: Identifiable {
     let id: UInt16
     let title: String
@@ -81,7 +81,8 @@ struct ScreenSwitch: Identifiable {
         ScreenSwitch(id: 0xFE04, title: "垂直镜像", detail: ""),
         ScreenSwitch(id: 0xFE05, title: "旋转 180°", detail: ""),
         ScreenSwitch(id: 0xFE08, title: "BGR 色序", detail: "红蓝互换"),
-        ScreenSwitch(id: 0xFE09, title: "铁塔优先", detail: "关 = 极空优先")
+        ScreenSwitch(id: 0xFE09, title: "铁塔优先", detail: "关 = 极空优先"),
+        ScreenSwitch(id: 0xFE0E, title: "数值 ×2", detail: "剩余Ah、电流、功率翻倍显示")
     ]
 }
 

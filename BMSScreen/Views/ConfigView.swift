@@ -33,7 +33,7 @@ struct ConfigView: View {
                 }
 
                 Section(header: Text("显示开关"),
-                        footer: Text("都是 1 字节写入，改完立即生效并存到屏幕 flash（0x3F000），重启后保持。")) {
+                        footer: Text("都是 1 字节写入，改完立即生效并存到屏幕 flash（0x3F000），重启后保持。数值 ×2 需 V1.23 及以上固件。")) {
                     LazyVGrid(columns: [
                         GridItem(.flexible(), spacing: 8),
                         GridItem(.flexible(), spacing: 8)
@@ -184,7 +184,8 @@ struct ConfigView: View {
             ProtocolItem(name: "STATUS", uuid: profile.statusUUID.uuidString),
             ProtocolItem(name: "FE0B 校时", uuid: "0000FE0B-0000-1000-8000-00805F9B34FB"),
             ProtocolItem(name: "FE0C 屏幕电源", uuid: "0000FE0C-0000-1000-8000-00805F9B34FB"),
-            ProtocolItem(name: "FE0D 亮度", uuid: "0000FE0D-0000-1000-8000-00805F9B34FB")
+            ProtocolItem(name: "FE0D 亮度", uuid: "0000FE0D-0000-1000-8000-00805F9B34FB"),
+            ProtocolItem(name: "FE0E 数值×2", uuid: "0000FE0E-0000-1000-8000-00805F9B34FB")
         ]
     }
 }
