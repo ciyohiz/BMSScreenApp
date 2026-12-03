@@ -2,32 +2,27 @@ import Foundation
 import Combine
 import CoreBluetooth
 
-/// 读取设备标准 DIS 服务（0x180A）里的版本与身份信息。
-/// 固件把 BMS_FW_VERSION 同时写进 0x2A26（固件版本）和 0x2A28（软件版本），
-/// 所以连接后能直接在设备页看到屏幕当前跑的版本。
+/// 读取设备标准 DIS 服务（0x180A）里的固件版本与身份信息。
+/// 固件把 BMS_FW_VERSION 写进 0x2A26（固件版本）。
+/// 设备页只展示固件版本、型号、制造商和可用的序列号；
+/// 软件版本（0x2A28）和硬件版本（0x2A27）不再读取和显示。
 final class DeviceInfo: ObservableObject {
 
     @Published private(set) var firmwareVersion = "—"
-    @Published private(set) var softwareVersion = "—"
     @Published private(set) var modelNumber = "—"
-    @Published private(set) var hardwareVersion = "—"
     @Published private(set) var manufacturer = "—"
     @Published private(set) var serialNumber = "—"
 
     private enum Field {
         case firmware
-        case software
         case model
-        case hardware
         case manufacturer
         case serial
     }
 
     func reset() {
         firmwareVersion = "—"
-        softwareVersion = "—"
         modelNumber = "—"
-        hardwareVersion = "—"
         manufacturer = "—"
         serialNumber = "—"
     }
@@ -39,16 +34,12 @@ final class DeviceInfo: ObservableObject {
         }
 
         firmwareVersion = "读取中…"
-        softwareVersion = "读取中…"
         modelNumber = "读取中…"
-        hardwareVersion = "读取中…"
         manufacturer = "读取中…"
         serialNumber = "读取中…"
 
         read(central, uuid: "2A26", field: .firmware)
-        read(central, uuid: "2A28", field: .software)
         read(central, uuid: "2A24", field: .model)
-        read(central, uuid: "2A27", field: .hardware, fallback: "DA14585")
         read(central, uuid: "2A29", field: .manufacturer)
         read(central, uuid: "2A25", field: .serial)
     }
@@ -73,12 +64,8 @@ final class DeviceInfo: ObservableObject {
         switch field {
         case .firmware:
             firmwareVersion = value
-        case .software:
-            softwareVersion = value
         case .model:
             modelNumber = value
-        case .hardware:
-            hardwareVersion = value
         case .manufacturer:
             manufacturer = value
         case .serial:

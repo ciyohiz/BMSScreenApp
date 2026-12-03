@@ -5,7 +5,7 @@ struct ScanView: View {
     @StateObject private var deviceInfo = DeviceInfo()
     @State private var connectingID: UUID?
     @State private var errorText = ""
-    @State private var onlyBMS = false
+    @State private var onlyBMS = true
 
     var body: some View {
         NavigationView {
@@ -22,15 +22,25 @@ struct ScanView: View {
                     }
                 }
 
+                Section(header: Text("附近设备（\(filtered.count)）")) {
+                    Toggle("只看 BMS-OTA", isOn: $onlyBMS)
+                        .font(.footnote)
+                    if filtered.isEmpty {
+                        Text(central.isScanning ? "扫描中…" : "还没有发现设备")
+                            .foregroundColor(.secondary)
+                    }
+                    ForEach(filtered) { device in
+                        row(for: device)
+                    }
+                }
+
                 if central.isConnected {
                     Section(header: Text("设备信息"),
                             footer: Text("版本来自设备标准 DIS 服务（0x180A）。")) {
                         if central.ready {
                             infoRow("固件版本", deviceInfo.firmwareVersion,
                                     monospaced: true, emphasized: true)
-                            infoRow("软件版本", deviceInfo.softwareVersion, monospaced: true)
                             infoRow("型号", deviceInfo.modelNumber)
-                            infoRow("硬件版本", deviceInfo.hardwareVersion, monospaced: true)
                             infoRow("制造商", deviceInfo.manufacturer)
                             if deviceInfo.serialNumber != "不支持" {
                                 infoRow("序列号", deviceInfo.serialNumber, monospaced: true)
@@ -42,18 +52,6 @@ struct ScanView: View {
                                     .foregroundColor(.secondary)
                             }
                         }
-                    }
-                }
-
-                Section(header: Text("附近设备（\(filtered.count)）")) {
-                    Toggle("只看 BMS-OTA", isOn: $onlyBMS)
-                        .font(.footnote)
-                    if filtered.isEmpty {
-                        Text(central.isScanning ? "扫描中…" : "还没有发现设备")
-                            .foregroundColor(.secondary)
-                    }
-                    ForEach(filtered) { device in
-                        row(for: device)
                     }
                 }
 
